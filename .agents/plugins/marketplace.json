@@ -7,7 +7,7 @@
     {
       "name": "db-editor",
       "interface": {
-        "displayName": "DB Editor"
+        "displayName": "PCMStack DB Editor"
       },
       "source": {
         "source": "local",
