@@ -2,7 +2,7 @@
   "name": "db-editor",
   "displayName": "PCMStack DB Editor",
   "icon": "./assets/app-icon.png",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Explore and edit Pro Cycling Manager game databases (.cdb) — rider ratings, team rosters, contracts, races — and build race startlists exported as the .xml file the game imports. Unofficial, not affiliated with Cyanide Studio or Nacon.",
   "author": {
     "name": "PCMStack",
