@@ -5,13 +5,13 @@
   },
   "plugins": [
     {
-      "name": "db-editor",
+      "name": "pcmstack",
       "interface": {
         "displayName": "PCMStack DB Editor"
       },
       "source": {
         "source": "local",
-        "path": "./plugins/db-editor"
+        "path": "./plugins/pcmstack"
       },
       "policy": {
         "installation": "AVAILABLE",
