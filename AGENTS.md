@@ -150,7 +150,7 @@ Behavioural checks that matter more than the above:
 - Descriptions in manifests are user-facing marketing copy; keep the "Unofficial, not
   affiliated with Cyanide Studio or Nacon" disclaimer wherever it already appears.
 - Bump the plugin `version` in **both** `.claude-plugin/plugin.json` and
-  `.codex-plugin/plugin.json` together — they must not drift (both are `0.1.0` today).
+  `.codex-plugin/plugin.json` together — they must not drift (both are `0.1.1` today).
 
 ## Build and Deployment
 

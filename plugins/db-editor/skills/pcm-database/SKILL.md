@@ -1,6 +1,6 @@
 ---
 name: pcm-database
-description: Open, explore and edit Pro Cycling Manager databases (.cdb) — rider ratings, team rosters, contracts, races. Routes between the MCP server and a cdb → SQLite conversion via the cdb-converter CLI. Use this skill whenever a .cdb file is mentioned, or whenever someone talks about a PCM / Pro Cycling Manager save, career, database, roster, cyclist stats, or wants to "edit my game" — even if they never say the words "cdb" or "database", and even if they only want to read something rather than change it.
+description: Open, explore and edit Pro Cycling Manager databases (.cdb) — rider ratings, team rosters, contracts, races. Works through the bundled PCMStack MCP server, with a cdb → SQLite conversion (cdb-converter CLI) as the fallback. Use this skill whenever a .cdb file is mentioned, or whenever someone talks about a PCM / Pro Cycling Manager save, career, database, roster, cyclist stats, or wants to "edit my game" — even if they never say the words "cdb" or "database", and even if they only want to read something rather than change it.
 ---
 
 # Pro Cycling Manager database editing
@@ -10,39 +10,42 @@ database — in a binary `.cdb` file. It is not readable as-is, but it is _exact
 database wearing a costume: a lossless conversion exists in both directions. Once you know
 that, every PCM question becomes an ordinary SQL question.
 
-Your job is to pick the right door into that database, answer the question with real data
-(never from memory about how PCM "usually" works), and — if the user wants changes — write
-them back without ever putting the original at risk.
+Your job is to answer the question with real data (never from memory about how PCM "usually"
+works), and, if the user wants changes, write them back without ever putting the original at
+risk. The MCP server does the reading and writing; this skill supplies what the tools can't:
+how the game's data is organised, which values it accepts, and when to take the other route.
 
 Two words are used precisely throughout this skill. A **database** is a `.cdb` file — it may
 be a player save, an official release or a community update, and nothing downstream cares
 which. A **save** is narrower: a `.cdb` the game itself wrote as the player played, found
 under a PCM edition's `Cloud/` folder. Say "save" only when that distinction matters.
 
-## Which door to use
+## Start with the MCP server
 
-There are two routes, and one question settles the choice: **are the `pcm_*` tools in your
-tool list?** Look; don't assume.
+This plugin ships the server behind the `pcm_*` tools, so **Route A is the default**. It finds
+the player's saves, refuses to overwrite a file, and needs no conversion step. Use it for
+lookups, analysis and edits alike: `pcm_query_database` accepts any `SELECT`, JOINs and
+aggregates included.
 
-- **Absent** → Route B. This is the common case. Say so once, then carry on — don't try to
-  install anything and don't block on it.
-- **Present** → Route A for lookups and one-off edits, falling back to Route B as soon as the
-  question outgrows the tools.
+Fall back to **Route B** (convert to SQLite) only when one of these is true:
 
-The tools decide it because of what each route can physically reach. The MCP server runs on the
-user's machine, so it can find the game's own save directories, discover careers, and write a
-new `.cdb` there — but it cannot see a file that exists only in your sandbox. Route B works
-anywhere you can read the file and run the converter, and gives you unrestricted SQL:
-JOINs, aggregates and bulk edits the MCP tools don't expose.
+- **The `pcm_*` tools are not in your tool list.** Look; don't assume. Some apps load a
+  plugin's skills but not its local server, and the server needs Node 22+ to start. Say once
+  that you're working without it, then carry on: don't try to install anything.
+- **The server can't reach the file.** It only sees files on the machine it runs on. A `.cdb`
+  uploaded into the conversation may exist only in your sandbox.
+- **The user handed you a `.sqlite`.** The tools only open `.cdb` files.
+- **The edit takes more than two or three separate statements.** Each write call runs one
+  statement and produces one file, so a long series leaves a trail of intermediate databases.
+  On Route B you make every change, then convert once.
+- **You need more than 1000 rows back**, the cap on a query. Try aggregating or filtering first.
 
-Two consequences worth holding onto. If the `.cdb` was uploaded into the conversation or sits
-in your working directory, Route B is the only option no matter which tools you have. And if
-you're on Route A facing multi-table analysis, schema exploration, or edits across dozens of
-rows, say so and fall back to Route B on a copy — that's a normal escalation, not a failure.
+Switching is a normal step, not a failure; tell the user in one line why you're doing it. Keep
+to one route for a given set of edits, so there is never doubt about which file is current.
 
-When Route A is available, let `pcm_list_saves` find the careers rather than guessing at
-install locations — it knows where this platform and game year put them. If it returns
-nothing, ask the user for the path instead of hunting through directories yourself.
+Let `pcm_list_saves` find the careers rather than guessing at install locations. It works on
+Windows only; if it errors or returns nothing, ask the user for the path instead of hunting
+through directories yourself.
 
 ## The one rule that matters: never damage the original
 
@@ -61,7 +64,7 @@ as read-only, always:
 Before writing anything — either route — read `references/database-constraints.md`. It's the running
 list of what the game and the write tools actually accept.
 
-## Route A — MCP server
+## Route A — MCP server (default)
 
 Every `pcm_*` tool is stateless: it takes an absolute `databasePath`, re-reads the `.cdb`
 into a fresh in-memory database, and answers. There's no implicitly current file, so carry
@@ -78,12 +81,21 @@ Typical flow:
 3. **Edit** — `pcm_update_cyclist_ratings` for a rider's abilities, `pcm_update_database` for a
    single `INSERT`/`UPDATE`/`DELETE`. Both write to a new `outputPath` and refuse to
    overwrite. DDL and stacked statements are rejected.
+4. **Verify** — query the rows you touched in the file at `outputPath`. After
+   `pcm_update_database`, check `rowsModified` first: zero means that statement matched nothing,
+   so its output file is just a copy of its input. `pcm_update_cyclist_ratings` has no
+   `rowsModified`; it returns the cyclist with their ratings after the edit.
 
-When a user wants several edits at once, note that `pcm_update_database` applies one statement
-per call and each call produces a new file. Chaining three edits means three files. Past
-two or three changes, Route B is cleaner: do it all in SQLite, convert once.
+`pcm_update_cyclist_ratings` enforces the 50–85 range. `pcm_update_database` does not check
+values: it writes whatever valid SQL you give it, so the limits in
+`references/database-constraints.md` are yours to apply.
 
-## Route B — convert to SQLite, edit, convert back
+One statement can change many rows, so "raise every rider of this team" is still one call.
+When you do need a second call, pass the first call's `outputPath` as the next `databasePath`:
+going back to the original would silently drop the first edit. At the end, name the one file
+to load and say which intermediate files can go.
+
+## Route B — convert to SQLite, edit, convert back (fallback)
 
 The `cdb-converter` package does a **lossless** round trip: tables, column order,
 data types and internal flags all survive `cdb → sqlite → cdb`, so the game reads the result
