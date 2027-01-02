@@ -27,7 +27,7 @@ Key formats and technologies:
 .claude-plugin/marketplace.json   # Claude Code marketplace definition
 .agents/plugins/marketplace.json  # Codex/agents marketplace definition
 plugins/
-  db-editor/
+  pcmstack/
     .claude-plugin/plugin.json    # Claude Code plugin manifest
     .codex-plugin/plugin.json     # Codex plugin manifest (adds `interface` block)
     .mcp.json                     # MCP servers bundled with the plugin (@pcmstack/mcp)
@@ -44,7 +44,7 @@ README.md                         # human-facing overview + quickstart; detailed
 ```
 
 Skills live **inside a plugin** (`plugins/{plugin}/skills/{skill}/`), not at the repo root.
-The only plugin is `db-editor`, containing `pcm-database` and `pcm-startlist`.
+The only plugin is `pcmstack`, containing `pcm-database` and `pcm-startlist`.
 
 ## Setup Commands
 
@@ -66,13 +66,13 @@ Install the marketplace locally in Claude Code to test plugin changes:
 
 ```
 /plugin marketplace add /Users/<you>/Dev/agent-skills
-/plugin install db-editor@pcmstack
+/plugin install pcmstack@pcmstack
 ```
 
 Then exercise the skill with realistic prompts (e.g. "who's the best climber in my team?",
 "build the startlist for the Tour de France") and check that it triggers _and_ that the
 instructions hold up. The `defaultPrompt` array in
-[plugins/db-editor/.codex-plugin/plugin.json](plugins/db-editor/.codex-plugin/plugin.json) is a good
+[plugins/pcmstack/.codex-plugin/plugin.json](plugins/pcmstack/.codex-plugin/plugin.json) is a good
 source of test prompts.
 
 Prefer the `/skill-creator:skill-creator` skill (if available in your agent environment,
@@ -89,7 +89,7 @@ pushing:
 
 ```bash
 claude plugin validate --strict .                    # marketplace manifest
-claude plugin validate --strict plugins/db-editor    # plugin manifest + its skills
+claude plugin validate --strict plugins/pcmstack    # plugin manifest + its skills
 npx prettier --check "**/*.{md,json}"                # formatting
 ```
 
@@ -107,6 +107,8 @@ Behavioural checks that matter more than the above:
 - **Cross-manifest consistency** — a skill or plugin added or renamed under `plugins/` must
   stay resolvable from both `plugin.json` files (`"skills": "./skills/"`) and both marketplace
   files. Renames are the main source of breakage here; grep the old name repo-wide.
+  A renamed plugin also needs an entry in `renames` in `.claude-plugin/marketplace.json`, which
+  moves existing Claude Code installs to the new name.
 - **Script safety** — every script must refuse to clobber user data. `open-cdb.sh` backs up
   the `.cdb` first and exits rather than overwriting an existing output; keep that property.
 - **Factual accuracy** — schema notes under `references/` describe a real game database. If you
@@ -116,7 +118,7 @@ Behavioural checks that matter more than the above:
 
 ### Naming Conventions
 
-- **Plugin directory**: `kebab-case` (e.g. `db-editor`), matching `name` in both plugin manifests.
+- **Plugin directory**: `kebab-case` (e.g. `pcmstack`), matching `name` in both plugin manifests.
 - **Skill directory**: `kebab-case` (e.g. `pcm-database`), matching `name` in its frontmatter.
 - **SKILL.md**: always uppercase, always this exact filename.
 - **Scripts**: `kebab-case.sh` or `kebab-case.mjs` (e.g. `open-cdb.sh`).
@@ -165,7 +167,7 @@ Consequences worth remembering:
 - Adding a new plugin means a new `plugins/{name}/` directory **plus** entries in both
   `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
 - Plugin assets are resolved relative to the plugin directory, which is why `assets/` lives
-  under `plugins/db-editor/` rather than at the repo root.
+  under `plugins/pcmstack/` rather than at the repo root.
 
 ## Pull Request Guidelines
 
@@ -187,7 +189,7 @@ Consequences worth remembering:
   read-only** — back it up, write edits to a new file, never overwrite in place.
 - No secrets or credentials belong in this repository. The bundled MCP server (`@pcmstack/mcp`,
   run via `npx -y @pcmstack/mcp@<pin>`) runs locally on the user's machine and needs none. It is
-  pinned to an exact version in [.mcp.json](plugins/db-editor/.mcp.json) — read that file for
+  pinned to an exact version in [.mcp.json](plugins/pcmstack/.mcp.json) — read that file for
   the current one, and never quote a version number here — so every user gets the same server;
   bumping the pin is a deliberate change, not something `npx` should decide.
 - `.claude/settings.local.json` is local, machine-specific permission state — don't extend it
