@@ -81,8 +81,10 @@ Typical flow:
 3. **Edit** — `pcm_update_cyclist_ratings` for a rider's abilities, `pcm_update_database` for a
    single `INSERT`/`UPDATE`/`DELETE`. Both write to a new `outputPath` and refuse to
    overwrite. DDL and stacked statements are rejected.
-4. **Verify** — check `rowsModified` (zero means the `WHERE` matched nothing, so there is no
-   edit to hand over), then query the rows you touched in the file at `outputPath`.
+4. **Verify** — query the rows you touched in the file at `outputPath`. After
+   `pcm_update_database`, check `rowsModified` first: zero means that statement matched nothing,
+   so its output file is just a copy of its input. `pcm_update_cyclist_ratings` has no
+   `rowsModified`; it returns the cyclist with their ratings after the edit.
 
 `pcm_update_cyclist_ratings` enforces the 50–85 range. `pcm_update_database` does not check
 values: it writes whatever valid SQL you give it, so the limits in
